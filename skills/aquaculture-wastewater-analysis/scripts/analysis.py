@@ -20,7 +20,7 @@ import pandas as pd
 from scipy.optimize import curve_fit
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = ROOT / "data"
 OUT_DIR = ROOT / "outputs"
 FIG_DIR = OUT_DIR / "figures"
