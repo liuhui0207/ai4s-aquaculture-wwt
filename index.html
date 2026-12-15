@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>循环水养殖尾水氨氮吸附去除 · AI4S 复现分析</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root { --ink: #1c2733; --muted: #5b6b7c; --accent: #2769c9; --line: #e5eaf0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--ink); line-height: 1.7; background: #f7f9fb; }
+    header { background: linear-gradient(135deg, #123b6d, #2769c9); color: #fff; padding: 42px 20px 36px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+    header h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.35; }
+    header p { margin: 4px 0; opacity: .92; }
+    .badge { display: inline-block; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px 10px; font-size: 13px; margin: 0 4px 6px 0; }
+    section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px 22px; margin: 20px auto; box-shadow: 0 1px 3px rgba(20,40,80,.05); }
+    h2 { margin: 0 0 14px; font-size: 20px; }
+    h3 { font-size: 16px; margin: 20px 0 8px; }
+    p, li { color: var(--muted); }
+    .chart { width: 100%; height: 380px; margin: 8px 0 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 12px 0; }
+    th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: center; }
+    th { background: #eef3f9; color: var(--ink); }
+    .note { background: #fff8e8; border: 1px solid #f0dfb0; border-radius: 8px; padding: 12px 14px; font-size: 14px; color: #8a6d1a; }
+    .ok { color: #1e8e3e; } .warn { color: #d97706; }
+    .src { font-size: 13px; color: var(--muted); }
+    a { color: var(--accent); text-decoration: none; }
+    footer { text-align: center; color: var(--muted); font-size: 13px; padding: 22px 0 40px; }
+    code { background: #f1f4f8; border-radius: 4px; padding: 1px 5px; font-size: .92em; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <span class="badge">AI for Science</span>
+      <span class="badge">资源与环境 · 水产养殖废水处理</span>
+      <h1>循环水养殖（RAS）尾水氨氮的吸附深度去除<br />吸附动力学与等温线复现分析</h1>
+      <p>基于粗粒径 Prunus spinosa 生物炭（2–4 mm）对硝化后低浓度氨氮的吸附行为。</p>
+      <p class="src">复现来源：Najafpoor A.A. et al., <i>Scientific Reports</i> 16, 26228 (2026) ·
+        <a href="https://doi.org/10.1038/s41598-026-44237-6" style="color:#cfe3ff">DOI: 10.1038/s41598-026-44237-6</a>（开放获取，CC BY）</p>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section>
+      <h2>一、项目与数据说明</h2>
+      <p>循环水养殖系统中，生物硝化虽能去除大部分氨氮，但在负荷波动、季节变化或启动期仍会残留低浓度 NH₄⁺，对鱼虾造成慢性毒性。本研究复现的论文以粗粒径 Prunus spinosa 生物炭作为硝化后的“深度除铵”介质，考察其吸附动力学、等温线与选择性。</p>
+      <div class="note">
+        数据说明：本仓库 <code>data/</code> 下的数据为<strong>模型一致的复现数据集</strong>，依据论文公开的关键参数构建
+        （Langmuir 单层容量 3.24–3.57 mg/g、R²&gt;0.98、准二级动力学最优），用于复现其核心图表与结论；
+        原始实验数据见论文正文及补充材料。全部分析由自建 SKILL <code>aquaculture-wastewater-analysis</code> 驱动，
+        调用记录见 <code>docs/invocation-log.md</code>。
+      </div>
+    </section>
+
+    <section>
+      <h2>二、数据质量检查</h2>
+      <ul>
+        <li>✅ 输入文件齐全：动力学、等温线（15/25/35 °C）、去除率-投加量、选择性。</li>
+        <li>✅ 单位统一（mg/L、mg/g、min、°C）；无负值；等温线数据均满足 Ce ≤ C0。</li>
+        <li>✅ 动力学吸附量随时间单调增加并趋于平稳，符合吸附规律。</li>
+        <li>✅ 每个温度含 10 个等温线点，覆盖低、中、高浓度段。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>三、吸附动力学（25 °C，C0=50 mg/L，投加量 10 g/L）</h2>
+      <p>分别用准一级（PFO）与准二级（PSO）模型拟合吸附量随时间的变化。下方参数由页面内嵌的线性回归实时计算，与 <code>scripts/analysis.py</code> 输出一致。</p>
+      <div id="chartKinetics" class="chart"></div>
+      <table>
+        <thead><tr><th>模型</th><th>速率常数 k</th><th>平衡吸附量 qe (mg/g)</th><th>R²</th></tr></thead>
+        <tbody id="kineticsTable"></tbody>
+      </table>
+      <p>结论：准二级模型 R² 显著高于准一级，说明吸附以化学吸附为速率控制步骤，与原文结论一致。</p>
+    </section>
+
+    <section>
+      <h2>四、吸附等温线（15 / 25 / 35 °C）</h2>
+      <p>Langmuir 模型对三个温度下的平衡数据均有良好拟合，Freundlich 拟合次之，支持单分子层吸附假设。</p>
+      <div id="chartIsotherms" class="chart"></div>
+      <table>
+        <thead><tr><th>温度 (°C)</th><th>Langmuir qmax (mg/g)</th><th>KL (L/mg)</th><th>Langmuir R²</th><th>Freundlich KF</th><th>Freundlich n</th><th>Freundlich R²</th></tr></thead>
+        <tbody id="isothermTable"></tbody>
+      </table>
+      <p>结论：qmax 随温度升高由约 3.24 增至 3.57 mg/g，表明升温有利于吸附，与原文报道一致。</p>
+    </section>
+
+    <section>
+      <h2>五、去除率与选择性</h2>
+      <div id="chartDose" class="chart"></div>
+      <div id="chartSelectivity" class="chart" style="height:300px"></div>
+      <p>结论：生物炭对 NH₄⁺ 具有明显选择性，去除率随投加量增加而上升；NO₂⁻ 与 NO₃⁻ 去除率均低于 1%，不会干扰硝化功能。</p>
+    </section>
+
+    <section>
+      <h2>六、总体结论</h2>
+      <ul>
+        <li>NH₄⁺ 吸附符合<strong>准二级动力学</strong>，R² 明显优于准一级。</li>
+        <li>等温线最符合 <strong>Langmuir</strong> 模型（R²&gt;0.98），单层容量 3.24–3.57 mg/g，吸附为自发、吸热过程。</li>
+        <li>生物炭对 NH₄⁺ 选择性高，对 NO₂⁻/NO₃⁻ 去除 &lt;1%，适合作为 RAS 硝化后的深度除铵介质。</li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>AI4S 数据分析与可视化作业 · 自建 SKILL 驱动 · GitHub Pages 自动部署</footer>
+
+  <script>
+    // ===== 数据（与 data/*.csv 一致） =====
+    const kinetics = {
+      t: [0,5,10,15,30,60,90,120,180,240,360,480,720,1440],
+      qt: [0,1.2459,1.6212,1.8021,2.0285,2.1645,2.2140,2.2396,2.2658,2.2791,2.2925,2.2994,2.3063,2.3131]
+    };
+    const isotherms = {
+      15: { ce:[1,2,5,10,20,30,50,80,120,160], qe:[0.1834,0.3471,0.7477,1.2150,1.7673,2.0829,2.4300,2.6814,2.8449,2.9343] },
+      25: { ce:[1,2,5,10,20,30,50,80,120,160], qe:[0.2519,0.4690,0.9714,1.5111,2.0923,2.4000,2.7200,2.9405,3.0792,3.1536] },
+      35: { ce:[1,2,5,10,20,30,50,80,120,160], qe:[0.3245,0.5950,1.1900,1.7850,2.3800,2.6775,2.9750,3.1733,3.2954,3.3600] }
+    };
+    const dose = { d:[2,5,10,15,20], nh4:[10.6,25.5,46.4,61.7,71.9], no2:[0.6,0.7,0.7,0.8,0.9], no3:[0.4,0.5,0.5,0.6,0.7] };
+    const selectivity = { species:["NH₄⁺","NO₂⁻","NO₃⁻"], removal:[46.4,0.7,0.5] };
+
+    // ===== 线性回归 =====
+    function linreg(xs, ys){
+      const n = xs.length;
+      let sx=0, sy=0, sxy=0, sxx=0, syy=0;
+      for(let i=0;i<n;i++){
+        sx+=xs[i]; sy+=ys[i]; sxy+=xs[i]*ys[i]; sxx+=xs[i]*xs[i]; syy+=ys[i]*ys[i];
+      }
+      const slope = (n*sxy - sx*sy)/(n*sxx - sx*sx);
+      const intercept = (sy - slope*sx)/n;
+      const ymean = sy/n;
+      let ssRes=0, ssTot=0;
+      for(let i=0;i<n;i++){
+        const yp = slope*xs[i]+intercept;
+        ssRes += (ys[i]-yp)*(ys[i]-yp);
+        ssTot += (ys[i]-ymean)*(ys[i]-ymean);
+      }
+      const r2 = ssTot>0 ? 1-ssRes/ssTot : NaN;
+      return {slope, intercept, r2};
+    }
+
+    // ===== 动力学拟合 =====
+    const tArr = kinetics.t, qtArr = kinetics.qt;
+    const qeExp = Math.max(...qtArr);
+    const tPs = [], yPs = [];
+    for(let i=1;i<tArr.length;i++){ tPs.push(tArr[i]); yPs.push(tArr[i]/qtArr[i]); }
+    const pso = linreg(tPs, yPs);
+    const qePso = 1/pso.slope, k2 = pso.slope*pso.slope/pso.intercept;
+
+    const tPf=[], yPf=[];
+    for(let i=0;i<tArr.length;i++){ if(qeExp-qtArr[i] > 1e-6){ tPf.push(tArr[i]); yPf.push(Math.log(qeExp-qtArr[i])); } }
+    const pfo = linreg(tPf, yPf);
+    const k1 = -pfo.slope, qePfo = Math.exp(pfo.intercept);
+
+    function psoCurve(t){ return (qePso*qePso*k2*t)/(1+qePso*k2*t); }
+    function pfoCurve(t){ return qePfo*(1-Math.exp(-k1*t)); }
+
+    const tFine = []; for(let tv=0; tv<=1440; tv+=5) tFine.push(tv);
+    const psoSeries = tFine.map(tv=>[tv, psoCurve(tv)]);
+    const pfoSeries = tFine.map(tv=>[tv, pfoCurve(tv)]);
+    const kinScatter = tArr.map((tv,i)=>[tv, qtArr[i]]);
+
+    document.getElementById('kineticsTable').innerHTML = `
+      <tr><td>准一级 PFO</td><td>k1=${k1.toFixed(5)} min⁻¹</td><td>${qePfo.toFixed(3)}</td><td>${pfo.r2.toFixed(4)}</td></tr>
+      <tr><td>准二级 PSO</td><td>k2=${k2.toFixed(4)} g/(mg·min)</td><td>${qePso.toFixed(3)}</td><td>${pso.r2.toFixed(4)}</td></tr>`;
+
+    // ===== 等温线拟合 =====
+    const isoRows = [], isoSeries = [], isoLines = [];
+    const colors = {15:'#3b78d8', 25:'#1e9e6a', 35:'#e05c3c'};
+    for(const temp of [15,25,35]){
+      const ce = isotherms[temp].ce, qe = isotherms[temp].qe;
+      const lx = ce, ly = ce.map((c,i)=>c/qe[i]);
+      const L = linreg(lx, ly);
+      const qm = 1/L.slope, kl = L.slope/L.intercept;
+      const fx = ce.map(c=>Math.log(c)), fy = qe.map(q=>Math.log(q));
+      const F = linreg(fx, fy);
+      const n = 1/F.slope, kf = Math.exp(F.intercept);
+      isoRows.push(`<tr><td>${temp}</td><td>${qm.toFixed(3)}</td><td>${kl.toFixed(4)}</td><td>${L.r2.toFixed(4)}</td><td>${kf.toFixed(3)}</td><td>${n.toFixed(3)}</td><td>${F.r2.toFixed(4)}</td></tr>`);
+      isoSeries.push({ name:`${temp} °C`, type:'scatter', data: ce.map((c,i)=>[c,qe[i]]), itemStyle:{color:colors[temp]}, symbolSize:8 });
+      const fine=[]; for(let c=1;c<=160;c+=0.8) fine.push([c, (qm*kl*c)/(1+kl*c)]);
+      isoLines.push({ name:`${temp} °C Langmuir`, type:'line', data:fine, smooth:true, showSymbol:false, lineStyle:{color:colors[temp], width:1.5, opacity:.75} });
+    }
+    document.getElementById('isothermTable').innerHTML = isoRows.join('');
+
+    // ===== 渲染图表 =====
+    function render(id, option){ const el=document.getElementById(id); const ch=echarts.init(el); ch.setOption(option); window.addEventListener('resize', ()=>ch.resize()); }
+
+    render('chartKinetics', {
+      tooltip:{trigger:'axis'},
+      legend:{data:['实验数据','准二级 PSO','准一级 PFO']},
+      xAxis:{type:'value', name:'时间 (min)'},
+      yAxis:{type:'value', name:'吸附量 qt (mg/g)'},
+      series:[
+        {name:'实验数据', type:'scatter', data:kinScatter, symbolSize:7, itemStyle:{color:'#222'}},
+        {name:'准二级 PSO', type:'line', data:psoSeries, showSymbol:false, lineStyle:{width:2, color:'#e05c3c'}},
+        {name:'准一级 PFO', type:'line', data:pfoSeries, showSymbol:false, lineStyle:{width:2, type:'dashed', color:'#3b78d8'}}
+      ]
+    });
+
+    render('chartIsotherms', {
+      tooltip:{trigger:'axis'},
+      legend:{data:['15 °C','25 °C','35 °C']},
+      xAxis:{type:'value', name:'平衡浓度 Ce (mg/L)'},
+      yAxis:{type:'value', name:'平衡吸附量 qe (mg/g)'},
+      series:[...isoSeries, ...isoLines]
+    });
+
+    render('chartDose', {
+      tooltip:{trigger:'axis'},
+      legend:{data:['NH₄⁺','NO₂⁻','NO₃⁻']},
+      xAxis:{type:'category', name:'投加量 (g/L)', data:dose.d},
+      yAxis:{type:'value', name:'去除率 (%)'},
+      series:[
+        {name:'NH₄⁺', type:'line', data:dose.nh4, smooth:true, lineStyle:{width:2}},
+        {name:'NO₂⁻', type:'line', data:dose.no2, lineStyle:{type:'dashed'}},
+        {name:'NO₃⁻', type:'line', data:dose.no3, lineStyle:{type:'dashed'}}
+      ]
+    });
+
+    render('chartSelectivity', {
+      tooltip:{trigger:'axis'},
+      xAxis:{type:'category', data:selectivity.species},
+      yAxis:{type:'value', name:'去除率 (%)', max:60},
+      series:[{type:'bar', data:selectivity.removal, itemStyle:{color:['#3b78d8','#e0a64c','#5aa85a']}, label:{show:true, position:'top', formatter:'{c}%'}}]
+    });
+  </script>
+</body>
+</html>
